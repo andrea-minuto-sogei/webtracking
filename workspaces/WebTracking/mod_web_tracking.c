@@ -2,9 +2,15 @@
 
 /*
  * VERSION       DATE        DESCRIPTION
+ * 2026.12.1.1  2026-12-01   Add support for the HTTP/2.0 protocol (in addition to HTTP/1.1)
+ *                           Fix many minor bugs
+ *                           Refactor source code to be more readable
+ *                           Add reporting of response headers from mod_headers directives
+ *                           Add a makefile to improve and manage compilation and link phase
+ *                           Rename input and output filter
  * 2026.11.12.1 2026-11-12   Move to GNU Compiler Collection 15.2.1
  *                           Move to compression library zlib-ng 2.3.3
- *                           Drop compression library 1.2.11
+ *                           Drop compression library zlib 1.2.11
  * 2026.11.10.1 2026-11-10   Drop custom zlib implementation based on version 1.2.11
  *                           Add built-in zlib library: current version is 1.2.11
  * 2026.10.30.1 2026-10-30   Fix some dangling pointers
@@ -223,7 +229,7 @@ APLOG_USE_MODULE(web_tracking);
 #endif
 
 // version
-const char *version = "Web Tracking Apache Module 2026.11.12.1 (C17/C++23)";
+const char *version = "Web Tracking Apache Module 2026.12.1.1 (C17/C++23)";
 
 wt_counter_t *wt_counter = 0;
 static apr_shm_t *shm_counter = 0;
@@ -1260,28 +1266,34 @@ static void test_config(apr_pool_t *p, server_rec *s)
    post_config(0, 0, 0, s);
 }
 
-static int post_read_request(request_rec *r)
+static apr_status_t post_read_request(request_rec *r)
 {
    // C++ implementation function
    return post_read_request_impl(r); 
 }
 
-static int log_transaction(request_rec *r)
+static apr_status_t log_transaction(request_rec *r)
 {
    // C++ implementation function
    return log_transaction_impl(r); 
 }
 
-static int wt_input_filter(ap_filter_t *f, apr_bucket_brigade *bb, ap_input_mode_t mode, apr_read_type_e block, apr_off_t readbytes)
+static apr_status_t wt_input_filter(ap_filter_t *f, apr_bucket_brigade *bb, ap_input_mode_t mode, apr_read_type_e block, apr_off_t readbytes)
 {
    // C++ implementation function
    return wt_input_filter_impl(f, bb, mode, block, readbytes);
 }
 
-static int wt_output_filter(ap_filter_t *f, apr_bucket_brigade *bb)
+static apr_status_t wt_output_filter(ap_filter_t *f, apr_bucket_brigade *bb)
 {
    // C++ implementation function
    return wt_output_filter_impl(f, bb);
+}
+
+static apr_status_t wt_remove_headers_filter(ap_filter_t *f, apr_bucket_brigade *bb)
+{
+   // C++ implementation function
+   return wt_remove_headers_filter_impl(f, bb);
 }
 
 static int wt_status_hook(request_rec *r, int flags)
@@ -1459,8 +1471,9 @@ static void register_hooks(apr_pool_t *p)
    ap_hook_log_transaction(log_transaction, NULL, NULL, APR_HOOK_LAST);
    ap_hook_test_config(test_config, NULL, NULL, APR_HOOK_FIRST);
 
-   ap_register_input_filter("WT_INPUT", wt_input_filter, NULL, AP_FTYPE_PROTOCOL);
-   ap_register_output_filter("WT_OUTPUT", wt_output_filter, NULL, AP_FTYPE_PROTOCOL);
+   ap_register_input_filter("web_tracking_input_filter", wt_input_filter, NULL, AP_FTYPE_RESOURCE);
+   ap_register_output_filter("web_tracking_output_filter", wt_output_filter, NULL, AP_FTYPE_PROTOCOL);
+   ap_register_output_filter("web_tracking_remove_headers_filter", wt_remove_headers_filter, NULL, AP_FTYPE_PROTOCOL);
 
    AP_OPTIONAL_HOOK(status_hook, wt_status_hook, NULL, NULL, APR_HOOK_MIDDLE);
 }

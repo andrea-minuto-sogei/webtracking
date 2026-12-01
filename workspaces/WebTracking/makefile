@@ -53,6 +53,7 @@ OBJS     := $(COBJS) $(CXXOBJS)
 
 # Archive paths
 BINZIP   := $(HOME)/archives/webtracking-bin.zip
+DEVZIP   := $(HOME)/archives/webtracking-dev.zip
 SRCZIP   := $(HOME)/archives/webtracking-src.zip
 VERFILE  := $(HOME)/webtracking/bin/version.txt
 CHECKSH  := $(HOME)/webtracking/bin/check.sh
@@ -62,7 +63,7 @@ MODC     := $(SRCDIR)mod_web_tracking.c
 # Without it, if a file with the same name as a target existed on disk,
 # make would see it as "up to date" and silently skip the recipe.
 # Any target that does not produce a file matching its own name belongs here.
-.PHONY: all clean archives
+.PHONY: all clean archives bin src dev
 
 all: $(TARGET)
 
@@ -75,19 +76,19 @@ all: $(TARGET)
 
 $(TARGET): $(OBJS) $(LIBZNG)
 	@mkdir -p $(dir $@)
-	@echo "Build $(TARGET)"
+	@echo "Building $(TARGET)"
 	@$(CXX) $(LDFLAGS) -o $@ $^
 
 # Compile C sources  (output goes to build/)
 $(BUILDDIR)/%.o: $(SRCDIR)%.c
 	@mkdir -p $(BUILDDIR)
-	@echo "Compile $<"
+	@echo "Compiling $<"
 	@$(CC) $(CFLAGS) -c -o $@ $<
 
 # Compile C++ sources  (output goes to build/)
 $(BUILDDIR)/%.o: $(SRCDIR)%.cpp
 	@mkdir -p $(BUILDDIR)
-	@echo "Compile $<"
+	@echo "Compiling $<"
 	@$(CXX) $(CXXFLAGS) -c -o $@ $<
 
 clean:
@@ -100,28 +101,50 @@ clean:
 # $(VERFILE) is rebuilt only when mod_web_tracking.c or check.sh is newer.
 $(VERFILE): $(MODC) $(CHECKSH)
 	@mkdir -p $(dir $@)
-	@echo "Update $(VERFILE)"
+	@echo "Updating $(VERFILE)"
 	@grep -m1 -E -o 'Web Tracking Apache Module [0-9][^"]*' $(MODC) > $@
 	@echo 'Universal Splunk Forwarder Check' \
 	    $$(grep -oP 'VERSION=\K.+' $(CHECKSH)) \
 	    '(BASH)' \
 	    >> $@
 
-# archives — ensure version.txt is current, then package binary and source zips.
-#   The two zip commands run from $HOME so that paths inside the archive
-#   are relative (e.g. webtracking/lib/... and workspaces/WebTracking/...)
-archives: $(TARGET) $(VERFILE)
+# archives — update all archives (bin, dev and src).
+archives: bin dev src
+
+# bin — ensure version.txt is current, then package binary into the bin archive.
+#   The zip command runs from $HOME so that paths inside the archive
+#   are relative (e.g. webtracking/lib/...)
+bin: $(TARGET) $(VERFILE)
 	@mkdir -p $(HOME)/archives
-	@echo "Build $(BINZIP)"
+	@echo "Updating $(BINZIP)"
 	@cd $(HOME) && zip -r -FS -dc $(BINZIP) \
 	    webtracking/bin \
 	    webtracking/lib \
 	    webtracking/logs_archive \
 	    webtracking/update \
 	    webtracking/logs
-	@echo "Build $(SRCZIP)"
+
+# src — package sources into the src archive.
+#   The zip command runs from $HOME so that paths inside the archive
+#   are relative (e.g. workspaces/WebTracking/...)
+src:
+	@mkdir -p $(HOME)/archives
+	@echo "Updating $(SRCZIP)"
 	@cd $(HOME) && zip -r -FS -dc $(SRCZIP) \
 	    workspaces/WebTracking/ \
 	    workspaces/Collector/ \
 	    info \
 	    -x 'workspaces/WebTracking/build/*'
+
+# dev — ensure version.txt is current, then package binary into a dev archive.
+#   The zip command run from $HOME so that paths inside the archive
+#   are relative (e.g. webtracking/lib/...)
+dev: $(TARGET) $(VERFILE)
+	@mkdir -p $(HOME)/archives
+	@echo "Updating $(DEVZIP)"
+	@cd $(HOME) && zip -r -FS -dc $(DEVZIP) \
+	    webtracking/bin \
+	    webtracking/lib \
+	    webtracking/logs_archive \
+	    webtracking/update \
+	    webtracking/logs
