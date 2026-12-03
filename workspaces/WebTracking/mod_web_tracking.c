@@ -2,6 +2,7 @@
 
 /*
  * VERSION       DATE        DESCRIPTION
+ * 2026.12.3.1  2026-12-03   Add support for request body even for protocol HTTP/2.0
  * 2026.12.1.1  2026-12-01   Add support for the HTTP/2.0 protocol (in addition to HTTP/1.1)
  *                           Fix many minor bugs
  *                           Refactor source code to be more readable
@@ -229,7 +230,7 @@ APLOG_USE_MODULE(web_tracking);
 #endif
 
 // version
-const char *version = "Web Tracking Apache Module 2026.12.1.1 (C17/C++23)";
+const char *version = "Web Tracking Apache Module 2026.12.3.1 (C17/C++23)";
 
 wt_counter_t *wt_counter = 0;
 static apr_shm_t *shm_counter = 0;
@@ -1471,7 +1472,7 @@ static void register_hooks(apr_pool_t *p)
    ap_hook_log_transaction(log_transaction, NULL, NULL, APR_HOOK_LAST);
    ap_hook_test_config(test_config, NULL, NULL, APR_HOOK_FIRST);
 
-   ap_register_input_filter("web_tracking_input_filter", wt_input_filter, NULL, AP_FTYPE_RESOURCE);
+   ap_register_input_filter("web_tracking_input_filter", wt_input_filter, NULL, AP_FTYPE_PROTOCOL);
    ap_register_output_filter("web_tracking_output_filter", wt_output_filter, NULL, AP_FTYPE_PROTOCOL);
    ap_register_output_filter("web_tracking_remove_headers_filter", wt_remove_headers_filter, NULL, AP_FTYPE_PROTOCOL);
 

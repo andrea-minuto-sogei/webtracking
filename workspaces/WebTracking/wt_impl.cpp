@@ -1461,7 +1461,7 @@ static void install_output_filter(const post_read_request_ctx &ctx, const std::s
 
    ap_filter_t *remove_filter = nullptr;
    if (request_config_data->is_h2 && output_header) remove_filter = ap_add_output_filter("web_tracking_remove_headers_filter", nullptr, r, r->connection);
-   ap_add_output_filter("web_tracking_output_filter", output_filter_ctx, r, r->connection);
+   ap_filter_t *filter = ap_add_output_filter("web_tracking_output_filter", output_filter_ctx, r, r->connection);
 
    // print out all request input filters
    bool found_h2_c_response_out = false;
@@ -1470,12 +1470,14 @@ static void install_output_filter(const post_read_request_ctx &ctx, const std::s
    ap_filter_t *last_before_remove_filter = nullptr;
    for (ap_filter_t *f = r->output_filters; f; f = f->next) 
    {
-      if (f->frec->ftype != AP_FTYPE_PROTOCOL) continue;
+      if (f->frec->ftype != filter->frec->ftype && (!remove_filter || f->frec->ftype != remove_filter->frec->ftype)) continue;
 
-      if (!found_h2_c_response_out && strstr(f->frec->name, "h2_c2_response_out") != f->frec->name) last_before_h2 = f;
-      else if (!found_h2_c_response_out && strstr(f->frec->name, "h2_c2_response_out") == f->frec->name) { h2_c_response_out = f; found_h2_c_response_out = true; }
-
-      if (remove_filter && f->next && f->next == remove_filter) last_before_remove_filter = f;
+      if (remove_filter)
+      {
+         if (!found_h2_c_response_out && strstr(f->frec->name, "h2_c2_response_out") != f->frec->name) last_before_h2 = f;
+         else if (!found_h2_c_response_out && strstr(f->frec->name, "h2_c2_response_out") == f->frec->name) { h2_c_response_out = f; found_h2_c_response_out = true; }
+         if (f->next && f->next == remove_filter) last_before_remove_filter = f;
+      }
 
       if (APLOG_R_IS_LEVEL(r, request_config_data->log_level))
          ap_log_rerror(APLOG_MARK, request_config_data->log_level, 0, r, "%s: [%ld] REQUEST OUTPUT FILTER r = %pp name = %s type = %d ctx = %s", 
@@ -1631,11 +1633,13 @@ static void install_input_filter(const post_read_request_ctx &ctx, const std::st
          ap_log_rerror(APLOG_MARK, request_config_data->log_level, 0, r, "%s: [%ld] add web_tracking_input_filter filter to read the request body", function_name, thread_id);
 
       if (cl > 0) input_filter_ctx->body.reserve(cl);
-      ap_add_input_filter("web_tracking_input_filter", input_filter_ctx, r, r->connection);
+      ap_filter_t *input_filter = ap_add_input_filter("web_tracking_input_filter", input_filter_ctx, r, r->connection);
 
       // print out all request input filters
-      for (auto f = r->input_filters; f; f = f->next) 
+      for (ap_filter_t *f = r->input_filters; f; f = f->next) 
       {
+         if (f->frec->ftype != input_filter->frec->ftype) continue;
+
          if (APLOG_R_IS_LEVEL(r, request_config_data->log_level))
             ap_log_rerror(APLOG_MARK, request_config_data->log_level, 0, r, "%s: [%ld] REQUEST INPUT FILTER r = %pp name = %s type = %d ctx = %s", 
                function_name, thread_id, r, f->frec->name, f->frec->ftype, (f->ctx ? "true" : "false"));
