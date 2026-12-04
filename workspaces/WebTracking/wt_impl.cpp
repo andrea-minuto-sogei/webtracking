@@ -1480,7 +1480,8 @@ static void install_output_filter(const post_read_request_ctx &ctx, const std::s
       }
 
       if (APLOG_R_IS_LEVEL(r, request_config_data->log_level))
-         ap_log_rerror(APLOG_MARK, request_config_data->log_level, 0, r, "%s: [%ld] REQUEST OUTPUT FILTER r = %pp name = %s type = %d ctx = %s", 
+         ap_log_rerror(APLOG_MARK, request_config_data->log_level, 0, r, 
+            "%s: [%ld] REQUEST OUTPUT FILTER r = %pp name = %s type = %d ctx = %s", 
             function_name, thread_id, r, f->frec->name, f->frec->ftype, (f->ctx ? "true" : "false"));
    }
 
@@ -1491,13 +1492,16 @@ static void install_output_filter(const post_read_request_ctx &ctx, const std::s
       remove_filter->next = h2_c_response_out;
       last_before_remove_filter->next = next;
 
-      for (ap_filter_t *f = r->output_filters; f; f = f->next) 
+      if (APLOG_R_IS_LEVEL(r, request_config_data->log_level))
       {
-         if (f->frec->ftype != AP_FTYPE_PROTOCOL) continue;
-         
-         if (APLOG_R_IS_LEVEL(r, request_config_data->log_level))
-            ap_log_rerror(APLOG_MARK, request_config_data->log_level, 0, r, "%s: [%ld] MOVED - REQUEST OUTPUT FILTER r = %pp name = %s type = %d ctx = %s", 
+         for (ap_filter_t *f = r->output_filters; f; f = f->next) 
+         {
+            if (f->frec->ftype != AP_FTYPE_PROTOCOL) continue;
+            
+            ap_log_rerror(APLOG_MARK, request_config_data->log_level, 0, r, 
+               "%s: [%ld] MOVED - REQUEST OUTPUT FILTER r = %pp name = %s type = %d ctx = %s", 
                function_name, thread_id, r, f->frec->name, f->frec->ftype, (f->ctx ? "true" : "false"));
+         }
       }
    }
 
@@ -1636,13 +1640,16 @@ static void install_input_filter(const post_read_request_ctx &ctx, const std::st
       ap_filter_t *input_filter = ap_add_input_filter("web_tracking_input_filter", input_filter_ctx, r, r->connection);
 
       // print out all request input filters
-      for (ap_filter_t *f = r->input_filters; f; f = f->next) 
+      if (APLOG_R_IS_LEVEL(r, request_config_data->log_level))
       {
-         if (f->frec->ftype != input_filter->frec->ftype) continue;
-
-         if (APLOG_R_IS_LEVEL(r, request_config_data->log_level))
-            ap_log_rerror(APLOG_MARK, request_config_data->log_level, 0, r, "%s: [%ld] REQUEST INPUT FILTER r = %pp name = %s type = %d ctx = %s", 
+         for (ap_filter_t *f = r->input_filters; f; f = f->next) 
+         {
+            if (f->frec->ftype != input_filter->frec->ftype) continue;
+   
+            ap_log_rerror(APLOG_MARK, request_config_data->log_level, 0, r, 
+               "%s: [%ld] REQUEST INPUT FILTER r = %pp name = %s type = %d ctx = %s", 
                function_name, thread_id, r, f->frec->name, f->frec->ftype, (f->ctx ? "true" : "false"));
+         }
       }
    }
    else

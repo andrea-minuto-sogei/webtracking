@@ -2,6 +2,7 @@
 
 /*
  * VERSION       DATE        DESCRIPTION
+ * 2026.12.4.1  2026-12-04   Fix some minor bugs
  * 2026.12.3.1  2026-12-03   Add support for request body even for protocol HTTP/2.0
  * 2026.12.1.1  2026-12-01   Add support for the HTTP/2.0 protocol (in addition to HTTP/1.1)
  *                           Fix many minor bugs
@@ -230,7 +231,7 @@ APLOG_USE_MODULE(web_tracking);
 #endif
 
 // version
-const char *version = "Web Tracking Apache Module 2026.12.3.1 (C17/C++23)";
+const char *version = "Web Tracking Apache Module 2026.12.4.1 (C17/C++23)";
 
 wt_counter_t *wt_counter = 0;
 static apr_shm_t *shm_counter = 0;
